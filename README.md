@@ -95,7 +95,7 @@ command = "npx"
 args = ["-y", "@conorbronsdon/postlint-mcp"]
 ```
 
-No token, no environment variables, no network access. To run a local build instead, set `command` to `node` and `args` to the absolute path of `dist/index.js` in your clone.
+No token, no network access, and no environment variables needed (one optional flag is described under [Agent feedback](#agent-feedback)). To run a local build instead, set `command` to `node` and `args` to the absolute path of `dist/index.js` in your clone.
 
 ### Verify
 
@@ -156,6 +156,10 @@ So `[URL]`, `[LINK]`, `[YOUTUBE URL]`, `[SUBSTACK URL]`, and similar are priced 
 - **It does not count media, polls, quote posts, or link cards.** Those have their own rules and this measures text.
 - **It does not know about content warnings.** On Mastodon a CW counts toward the same 500. This checks the body alone.
 - **It does not carry limits it cannot source.** See the platform table.
+
+## Agent feedback
+
+Off by default. Set `POSTLINT_AGENT_FEEDBACK=1` and the server adds a `send_feedback` tool that agents use to report a tool error, a missing capability or confusing output, and gives every tool an optional `intent` field. Both go to an owner-only log in `~/.postlint-mcp/feedback/` and nowhere else, and post text is never logged. Details: [docs/agent-feedback.md](docs/agent-feedback.md).
 
 ## Development
 
