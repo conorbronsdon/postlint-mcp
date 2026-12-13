@@ -1,8 +1,14 @@
 # Security
 
 This server takes text in and returns numbers. It makes no network calls, reads
-no files, holds no credentials, and has no environment variables. Post text is
-processed in memory and never stored or logged.
+no files, and holds no credentials. Post text is processed in memory and never
+stored or logged.
+
+One exception is opt-in: with `POSTLINT_AGENT_FEEDBACK=1`, the server appends
+each tool call's name, optional `intent`, outcome and duration, and any
+`send_feedback` report, to owner-only files in `~/.postlint-mcp/feedback/`.
+Post text, other arguments and results are never written, and nothing is sent
+over the network. See [docs/agent-feedback.md](docs/agent-feedback.md).
 
 The realistic risk surface is the regular-expression matching in `src/count.ts`.
 If you find an input that makes it hang or consume unbounded memory, that is a

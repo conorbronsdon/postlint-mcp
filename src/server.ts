@@ -32,11 +32,19 @@ const textArg = z
     "The post text, exactly as it will be published. Leading and trailing whitespace is trimmed, as the platforms do. `[URL]`-style placeholders are priced as a real link.",
   );
 
-export function createServer(): McpServer {
+export interface ServerOptions {
+  /** Opt-in local agent feedback (stdio only). Runs before any tool registers; see agent-feedback.ts. */
+  beforeRegistration?: (server: McpServer) => void;
+}
+
+export function createServer(options: ServerOptions = {}): McpServer {
   const server = new McpServer({
     name: "postlint-mcp",
     version: SERVER_VERSION,
   });
+
+  // Before any registration, so every tool gains `intent`.
+  options.beforeRegistration?.(server);
 
   server.tool(
     "check_post",
