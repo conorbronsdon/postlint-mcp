@@ -5,9 +5,12 @@ no files, and holds no credentials. Post text is processed in memory and never
 stored or logged.
 
 One exception is opt-in: with `POSTLINT_AGENT_FEEDBACK=1`, the server appends
-each tool call's name, optional `intent`, outcome and duration, and any
-`send_feedback` report, to owner-only files in `~/.postlint-mcp/feedback/`.
-Post text, other arguments and results are never written, and nothing is sent
+the name, optional `intent`, outcome and duration of each call to every tool
+except `send_feedback`, and any `send_feedback` report, to files in
+`~/.postlint-mcp/feedback/`. The files are owner-only (0700 directory, 0600
+files) on macOS and Linux; on Windows they inherit the folder's access rules.
+Post text, other arguments and results are never written, though an
+agent-written intent or report can still contain user content. Nothing is sent
 over the network. See [docs/agent-feedback.md](docs/agent-feedback.md).
 
 The realistic risk surface is the regular-expression matching in `src/count.ts`.

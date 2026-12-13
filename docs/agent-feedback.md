@@ -31,15 +31,20 @@ When enabled:
   `documentation`, `other`) and `severity` (`blocked`, `worked_around`,
   `friction`). The description asks for placeholders instead of names, IDs or
   post text, and says not to retry a failed report. The tool returns only
-  `recorded: true` or an error. It is the server's only tool that writes, and
-  it writes only to the local log described below.
-- **Every tool gains an optional `intent`.** It's a phrase of at most 200
-  characters naming the goal of the call. An empty value is ignored and a
-  longer one is truncated, so it can never fail the call. The server removes
-  it before the tool runs, so it never changes a count or a verdict.
-- **Each call appends one line to a call log:** tool name, intent if given,
-  outcome (`ok`, `tool_error` or `error`) and duration. Post text, other
-  arguments and results are never logged.
+  `recorded: true` or an error. It is the only tool whose handler writes a
+  report, and it writes only to `feedback.jsonl` (below). It takes no `intent`
+  and gets no call-log line.
+- **Every tool except `send_feedback` gains an optional `intent`.** It's a
+  phrase of at most 200 characters naming the goal of the call. An empty value
+  is ignored and a longer one is truncated, so it can never fail the call. The
+  server removes it before the tool runs, so it never changes a count or a
+  verdict.
+- **Each call to a tool other than `send_feedback` appends one line to a call
+  log:** tool name, intent if given, outcome (`ok`, `tool_error` or `error`)
+  and duration. The server writes this line itself, whatever the tool does.
+  Calls rejected before a tool runs (an unknown tool name or invalid
+  arguments) get no line. Post text, other arguments and results are never
+  logged, though an intent can still contain user content (see below).
 
 The default catalog (3 tools) and its schemas are unchanged when the setting
 is off.
@@ -50,7 +55,8 @@ The server has no subcommands, so read the files directly. Both live in
 `~/.postlint-mcp/feedback/`, one JSON object per line:
 
 - `feedback.jsonl`: `send_feedback` reports.
-- `calls.jsonl`: tool calls with intent and outcome.
+- `calls.jsonl`: calls to every tool except `send_feedback`, with intent and
+  outcome.
 
 ```sh
 tail -n 50 ~/.postlint-mcp/feedback/feedback.jsonl
