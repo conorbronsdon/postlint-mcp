@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createServer } from "./server.js";
 
 async function main() {
@@ -14,7 +15,14 @@ async function main() {
     process.exit(1);
   }
 
-  const server = createServer();
+  let beforeRegistration: ((server: McpServer) => void) | undefined;
+  if (process.env.POSTLINT_AGENT_FEEDBACK === "1") {
+    // Imported only when enabled, so the default server never loads the file-writing module.
+    const { enableAgentFeedback, FeedbackLog, feedbackDir } = await import("./agent-feedback.js");
+    const log = new FeedbackLog(feedbackDir());
+    beforeRegistration = (server) => enableAgentFeedback(server, log);
+  }
+  const server = createServer({ beforeRegistration });
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error("postlint MCP server running on stdio");
