@@ -159,7 +159,7 @@ So `[URL]`, `[LINK]`, `[YOUTUBE URL]`, `[SUBSTACK URL]`, and similar are priced 
 
 ## Agent feedback
 
-Off by default. Set `POSTLINT_AGENT_FEEDBACK=1` and the server adds a `send_feedback` tool that agents use to report a tool error, a missing capability or confusing output, and gives every tool an optional `intent` field. Both go to an owner-only log in `~/.postlint-mcp/feedback/` and nowhere else, and post text is never logged. Details: [docs/agent-feedback.md](docs/agent-feedback.md).
+Off by default. Set `POSTLINT_AGENT_FEEDBACK=1` and the server adds a `send_feedback` tool that agents use to report a tool error, a missing capability or confusing output, and gives every tool except `send_feedback` an optional `intent` field. Reports, plus one call-log line per call to those other tools (name, intent, outcome, duration), go to a local log in `~/.postlint-mcp/feedback/` and nowhere else. The log is owner-only on macOS and Linux; on Windows it inherits the folder's access rules. Post text and other arguments are never logged, though an agent-written intent or report can still contain user content. Details: [docs/agent-feedback.md](docs/agent-feedback.md).
 
 ## Development
 
