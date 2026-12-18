@@ -195,6 +195,11 @@ More at [chainofthought.show](https://chainofthought.show/?utm_source=github&utm
 
 *This is an independent personal project, not affiliated with, sponsored by, or endorsed by any company. All views expressed are my own.*
 
+## More from me
+
+- [avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing?utm_source=github&utm_medium=referral&utm_campaign=repo-readme&utm_content=postlint-mcp): a skill that audits and rewrites text to remove AI writing patterns.
+- [What I'm building](https://conorbronsdon.com/builds/?utm_source=github&utm_medium=referral&utm_campaign=repo-readme&utm_content=postlint-mcp): agent skills, MCP servers and creator tools.
+
 ## License
 
 Apache-2.0
