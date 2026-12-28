@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Social preview</title>
+<!-- Post is X_POST_308 in scripts/fixtures.mjs; result is the README worked example. -->
+<!-- Render with card.py from https://github.com/conorbronsdon/agent-skills/tree/main/social-preview -->
+<style>
+:root{--bg:#101216;--ink:#f5f4ef;--muted:#a9adb8;--panel:#1a1d24;--accent:#5cc8ff;--bad:#ff7a66;--good:#6fdc9a;
+  --sans:Inter,"Segoe UI","Helvetica Neue",Arial,sans-serif;--mono:"JetBrains Mono",Consolas,Menlo,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:640px;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans)}
+.foot{font-size:21px;color:var(--muted)}
+body{display:grid;grid-template-columns:480px 1fr;gap:56px;padding:60px 64px}
+.copy{display:flex;flex-direction:column}
+h1{font:700 58px/1.05 var(--mono);letter-spacing:-2px}
+.headline{font-size:39px;line-height:1.22;font-weight:600;margin-top:28px}
+.support{font-size:25px;line-height:1.4;color:var(--muted);margin-top:20px}
+.copy .foot{margin-top:auto}
+
+.panel{align-self:center;background:var(--panel);border-top:6px solid var(--accent);border-radius:4px;padding:28px 32px}
+.post{font-size:23px;line-height:1.45;overflow-wrap:break-word}
+u{color:var(--accent);text-decoration:none}
+mark{background:var(--bad);color:#101216}
+.n{display:flex;justify-content:space-between;align-items:baseline;margin-top:22px;padding-top:18px;border-top:1px solid #343945}
+.n b{font:700 50px/1 var(--mono);color:var(--bad);letter-spacing:-2px}.n span{font-size:23px;color:var(--muted)}
+.d{font:21px/1.5 var(--mono);margin-top:14px}
+</style></head><body>
+<div class="copy">
+  <h1>postlint-mcp</h1>
+  <p class="headline">Know if a post fits before you publish it</p>
+  <p class="support">Counts the way X, Bluesky, LinkedIn, Threads, Mastodon and Discord do</p>
+  <p class="foot">Conor Bronsdon &middot; Chain of Thought</p>
+</div>
+<div class="panel">
+<p class="post">New episode is live. Why most teams measure agent reliability wrongly, what changes once evals run in CI, and how you actually decide an agent is good enough to ship. Video: <u>https://youtu.be/0Lh8GBhrwzk</u> Transcript: <u>https://example.com/podcast/ep-66</u> Newsletter: <u>https://example.com/newsletter</u> Chapter ti<mark>mestamps are in the replies.</mark></p>
+<div class="n"><b>308 / 280</b><span>weighted characters on X</span></div>
+<p class="d">3 URLs counted as 23 each = 69</p>
+</div>
+</body></html>
