@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { checkPost } from "./lint.js";
+import { strictInput } from "./strict-input.js";
 import { PLATFORMS, PLATFORM_IDS, getPlatform } from "./limits.js";
 
 export const SERVER_VERSION = "1.2.0";
@@ -46,16 +47,19 @@ export function createServer(options: ServerOptions = {}): McpServer {
   // Before any registration, so every tool gains `intent`.
   options.beforeRegistration?.(server);
 
-  server.tool(
+  server.registerTool(
     "check_post",
-    "Check a social post against one platform's real character limit and report whether it fits. Returns the counted length, the limit, and what drove the count (URLs billed at a fixed width, non-Latin characters billed double, emoji sequences collapsed to one grapheme). Use this before publishing anything with a hard limit — the counting rules are per-platform and are not text.length.",
     {
-      text: textArg,
-      platform: z
-        .enum(PLATFORM_IDS)
-        .describe(`Which platform's rules to apply: ${PLATFORM_IDS.join(", ")}.`),
+      description:
+        "Check a social post against one platform's real character limit and report whether it fits. Returns the counted length, the limit, and what drove the count (URLs billed at a fixed width, non-Latin characters billed double, emoji sequences collapsed to one grapheme). When it is over, `remaining` is how far over in the platform's unit and `fitsThrough` quotes the last text that fits, so everything after that must be cut or offset by cuts earlier on. Use this before publishing anything with a hard limit — the counting rules are per-platform and are not text.length.",
+      inputSchema: strictInput({
+        text: textArg,
+        platform: z
+          .enum(PLATFORM_IDS)
+          .describe(`Which platform's rules to apply: ${PLATFORM_IDS.join(", ")}.`),
+      }),
+      annotations: TOOL_ANNOTATIONS,
     },
-    TOOL_ANNOTATIONS,
     async ({ text, platform }) => {
       const target = getPlatform(platform);
       if (!target) {
@@ -67,13 +71,16 @@ export function createServer(options: ServerOptions = {}): McpServer {
     },
   );
 
-  server.tool(
+  server.registerTool(
     "check_post_all",
-    "Check one post against every platform at once and get a row per platform: counted length, limit, and whether it fits. Use this when deciding where a draft can go as-is. The per-platform arithmetic is included only for the platforms it fails, to keep the response small — call check_post for a single platform's full breakdown.",
     {
-      text: textArg,
+      description:
+        "Check one post against every platform at once and get a row per platform: counted length, limit, and whether it fits. Failing rows also say what drove the count and, in `fitsThrough`, quote the last text that fits. Use this when deciding where a draft can go as-is. Passing rows leave out the arithmetic and any warnings to keep the response small; call check_post for a single platform's full breakdown.",
+      inputSchema: strictInput({
+        text: textArg,
+      }),
+      annotations: TOOL_ANNOTATIONS,
     },
-    TOOL_ANNOTATIONS,
     async ({ text }) => {
       const rows = PLATFORMS.map((p) => {
         const r = checkPost(text, p);
@@ -85,7 +92,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           over: r.over,
           remaining: r.remaining,
           // Only failures earn the full breakdown. A passing row does not need it.
-          ...(r.over ? { drivers: r.drivers } : {}),
+          ...(r.over ? { fitsThrough: r.fitsThrough, drivers: r.drivers } : {}),
         };
       });
       return json({
@@ -96,16 +103,19 @@ export function createServer(options: ServerOptions = {}): McpServer {
     },
   );
 
-  server.tool(
+  server.registerTool(
     "platform_limits",
-    "List the platforms this server knows, with each one's limit, the unit it is measured in, why that unit is not a plain character count, and the source the number came from. Use it to explain a result or to see what is covered.",
     {
-      platform: z
-        .enum(PLATFORM_IDS)
-        .optional()
-        .describe("Limit the response to one platform. Omit for all of them."),
+      description:
+        "List the platforms this server knows, with each one's limit, the unit it is measured in, why that unit is not a plain character count, and the source the number came from. Use it to explain a result or to see what is covered.",
+      inputSchema: strictInput({
+        platform: z
+          .enum(PLATFORM_IDS)
+          .optional()
+          .describe("Limit the response to one platform. Omit for all of them."),
+      }),
+      annotations: TOOL_ANNOTATIONS,
     },
-    TOOL_ANNOTATIONS,
     async ({ platform }) => {
       const list = platform ? PLATFORMS.filter((p) => p.id === platform) : PLATFORMS;
       return json(
