@@ -45,7 +45,7 @@ describe("agent feedback when enabled", () => {
       expect(tools.map(t => t.name).sort()).toEqual(["check_post", "check_post_all", "platform_limits", "send_feedback"]);
       const feedback = tools.find(t => t.name === "send_feedback")!;
       expect(feedback.annotations).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });
-      expect(feedback.inputSchema.properties).not.toHaveProperty("intent");
+      expect(feedback.inputSchema.required).toEqual(["message"]);
       for (const tool of tools.filter(t => t.name !== "send_feedback")) {
         expect(tool.inputSchema.properties, tool.name).toHaveProperty("intent");
         expect((tool.inputSchema.properties as any).intent.type, tool.name).toBe("string");
@@ -195,6 +195,21 @@ describe("agent feedback when enabled", () => {
         expect(statSync(join(dir, FEEDBACK_FILE)).mode & 0o777).toBe(0o600);
       }
       expect(new FeedbackLog(dir).read(FEEDBACK_FILE, 10)).toEqual([report]);
+    } finally { await c.close(); }
+  });
+
+  it("records a report that carries an intent of any type, without storing the intent", async () => {
+    const dir = tempDir();
+    const c = await connected(dir);
+    const intents = ["report a bug", "", null, 7, true, ["a"], { goal: "x" }];
+    try {
+      for (const [i, intent] of intents.entries()) {
+        const result = await c.client.callTool({ name: "send_feedback", arguments: { message: `report ${i}`, intent } });
+        expect(result.structuredContent, JSON.stringify(intent)).toEqual({ recorded: true });
+      }
+      const reports = lines(join(dir, FEEDBACK_FILE));
+      expect(reports.map(r => r.message)).toEqual(intents.map((_, i) => `report ${i}`));
+      for (const report of reports) expect(report).not.toHaveProperty("intent");
     } finally { await c.close(); }
   });
 

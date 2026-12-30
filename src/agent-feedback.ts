@@ -156,10 +156,12 @@ export function enableAgentFeedback(server: McpServer, log: FeedbackLog): void {
 
   register("send_feedback", {
     description: "Report a problem with this postlint MCP server: a tool error, a missing capability, or confusing output or documentation. Call once per distinct problem, only when one occurred; if this call fails, do not retry. Saved to a local file on this computer for the server's operator; nothing is sent anywhere else. Use placeholders instead of user content.",
-    inputSchema: strictInput(feedbackInput),
+    // Every other tool takes `intent`, so agents send it here too. Declared, because an undeclared
+    // argument is refused and the report would be lost. Any type, and never recorded.
+    inputSchema: strictInput({ ...feedbackInput, intent: z.unknown().optional().describe("Ignored by this tool. Put everything in message.") }),
     outputSchema: { recorded: z.boolean() },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, async (input: { message: string; tool_name?: string; category: string; severity: string }) => {
+  }, async ({ intent: _ignored, ...input }: { message: string; tool_name?: string; category: string; severity: string; intent?: unknown }) => {
     let recorded = false;
     try { recorded = log.append(FEEDBACK_FILE, input); } catch { recorded = false; }
     const data = { recorded };

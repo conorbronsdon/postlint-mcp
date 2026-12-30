@@ -32,8 +32,9 @@ When enabled:
   `friction`). The description asks for placeholders instead of names, IDs or
   post text, and says not to retry a failed report. The tool returns only
   `recorded: true` or an error. It is the only tool whose handler writes a
-  report, and it writes only to `feedback.jsonl` (below). It takes no `intent`
-  and gets no call-log line.
+  report, and it writes only to `feedback.jsonl` (below). It accepts an
+  `intent` so that sending one never loses the report, but ignores it, and it
+  gets no call-log line.
 - **Every tool except `send_feedback` gains an optional `intent`.** It's a
   phrase of at most 200 characters naming the goal of the call. An empty value
   is ignored and a longer one is truncated, so it can never fail the call. The
