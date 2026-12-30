@@ -91,10 +91,20 @@ describe("check_post_all", () => {
     });
     for (const row of out.rows) {
       expect("drivers" in row).toBe(row.over);
+      expect("fitsThrough" in row).toBe(row.over);
     }
     expect(out.over).toContain("bluesky");
     expect(out.over).toContain("x");
     expect(out.fits).toContain("linkedin");
+  });
+
+  it("lists a post over Bluesky's byte cap as over, with the reason", async () => {
+    const out = await callTool(createServer(), "check_post_all", {
+      text: "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}".repeat(121),
+    });
+    expect(out.over).toContain("bluesky");
+    const row = out.rows.find((r: { platform: string }) => r.platform === "bluesky");
+    expect(row.drivers.join(" ")).toMatch(/3025 of 3000 UTF-8 bytes/);
   });
 
   it("keeps the passing response small", async () => {

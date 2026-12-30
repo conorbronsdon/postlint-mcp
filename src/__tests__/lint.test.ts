@@ -139,15 +139,16 @@ describe("Bluesky counting", () => {
     expect(checkPost(post, platform("bluesky")).over).toBe(true);
   });
 
-  it("warns when the 3,000-byte record cap is breached under 300 graphemes", () => {
+  it("fails a post over the 3,000-byte record cap though it is under 300 graphemes", () => {
     // A four-person ZWJ family is one grapheme and 25 UTF-8 bytes, so the byte
     // cap can bind long before the grapheme cap. This is the only way the two
     // limits disagree, and it is why both are checked.
     const post = "\u{1F468}‍\u{1F469}‍\u{1F467}‍\u{1F466}".repeat(121);
     const r = checkPost(post, platform("bluesky"));
     expect(r.length).toBe(121);
-    expect(r.over).toBe(false);
-    expect(r.warnings.join(" ")).toMatch(/3025 of 3000 UTF-8 bytes/);
+    expect(r.over).toBe(true);
+    expect(r.drivers.join(" ")).toMatch(/3025 of 3000 UTF-8 bytes, so cut at least 25 bytes/);
+    expect(checkPost(post.slice(11), platform("bluesky")).over).toBe(false);
   });
 
   it("does not warn about bytes on ordinary text", () => {
@@ -172,6 +173,58 @@ describe("Mastodon counting", () => {
   it("always says the limit is instance-configurable", () => {
     const r = checkPost("hi", platform("mastodon"));
     expect(r.warnings.join(" ")).toMatch(/max_characters/);
+  });
+});
+
+describe("Threads counting", () => {
+  it("bills an emoji at its UTF-8 byte count, as Meta documents", () => {
+    const r = checkPost("ok \u{1F389}\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}", platform("threads"));
+    expect(r.length).toBe(3 + 4 + 25);
+    expect(r.drivers).toEqual([
+      "2 emoji counted as UTF-8 bytes = 29",
+      "3 other characters",
+    ]);
+  });
+
+  it("fails an emoji-heavy post that a character count would pass", () => {
+    const post = "\u{1F389}".repeat(126);
+    expect(post.length).toBe(252);
+    expect(checkPost(post, platform("threads")).over).toBe(true);
+  });
+
+  it("bills ordinary text, CJK included, one per character", () => {
+    expect(checkPost("héllo 日本", platform("threads")).length).toBe(8);
+  });
+});
+
+describe("fitsThrough", () => {
+  it("quotes the last text that fits, and only when the post is over", () => {
+    const body = Array.from({ length: 80 }, (_, i) => `w${i}`).join(" ");
+    const r = checkPost(body, platform("x"));
+    expect(r.over).toBe(true);
+    const cutAt = body.indexOf(r.fitsThrough!) + r.fitsThrough!.length;
+    expect(cutAt).toBe(280);
+    const kept = checkPost(body.slice(0, cutAt), platform("x"));
+    expect(kept.over).toBe(false);
+    expect(kept).not.toHaveProperty("fitsThrough");
+  });
+
+  it("never ends inside a link or an emoji", () => {
+    const link = checkPost("z".repeat(270) + " https://example.com/x tail", platform("x"));
+    expect(link.fitsThrough).toMatch(/z $/);
+    const emoji = checkPost("z".repeat(279) + "\u{1F1FA}\u{1F1F8}", platform("x"));
+    expect(emoji.fitsThrough).toMatch(/z$/);
+  });
+
+  it("shows a placeholder as written, not as its stand-in", () => {
+    const quoted = checkPost("z".repeat(250) + " [URL] ok then this is over", platform("x"));
+    expect(quoted.fitsThrough).toContain("[URL]");
+  });
+
+  it("uses the byte cap when that is what binds", () => {
+    const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}";
+    const r = checkPost(family.repeat(120) + family + "tail", platform("bluesky"));
+    expect(r.fitsThrough!.endsWith(family)).toBe(true);
   });
 });
 

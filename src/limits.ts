@@ -15,6 +15,8 @@ export type CountMode =
   | "grapheme"
   /** Grapheme clusters, URLs billed at a fixed 23, mention domains free. Mastodon. */
   | "mastodon"
+  /** Characters, but an emoji costs its UTF-8 bytes. URLs counted in full. Threads. */
+  | "threads"
   /** Characters, URLs counted in full. Everyone else. */
   | "plain";
 
@@ -46,8 +48,8 @@ export const PLATFORMS: Platform[] = [
     limit: 280,
     unit: "weighted characters",
     mode: "x",
-    note: "Every URL bills 23 through t.co no matter its real length. Latin, Greek, Cyrillic, Hebrew, and Arabic characters cost 1; CJK, Hangul, and emoji cost 2. An emoji sequence is one unit of 2, not 2 per code point.",
-    source: "https://github.com/twitter/twitter-text/blob/master/config/v3.json",
+    note: "Every URL bills 23 through t.co no matter its real length. Latin, Greek, Cyrillic, Hebrew, and Arabic characters cost 1; CJK, Hangul, and emoji cost 2. Hindi, Thai, and other scripts with combining vowel signs bill 1 for each sign as well as each letter. An emoji sequence is one unit of 2, not 2 per code point.",
+    source: "https://docs.x.com/fundamentals/counting-characters",
   },
   {
     id: "x_premium",
@@ -65,9 +67,9 @@ export const PLATFORMS: Platform[] = [
     unit: "graphemes",
     mode: "grapheme",
     secondary: { name: "record text", limit: 3000, unit: "UTF-8 bytes" },
-    note: "300 extended grapheme clusters, so a family emoji or a flag is 1. URLs count in full — the opposite of X. The record also caps at 3,000 UTF-8 bytes, which can bind first on ZWJ-sequence-heavy text where one grapheme runs 25 bytes.",
+    note: "300 extended grapheme clusters, so a family emoji or a flag is 1. URLs count in full — the opposite of X. The record also caps at 3,000 UTF-8 bytes, which can bind first on ZWJ-sequence-heavy text where one grapheme runs 25 bytes; a post over either cap fails.",
     source:
-      "https://github.com/bluesky-social/atproto/blob/main/lexicons/app/bsky/feed/post.json",
+      "https://github.com/bluesky-social/bsky/blob/main/lexicons/app/bsky/feed/post.json",
   },
   {
     id: "linkedin",
@@ -84,10 +86,10 @@ export const PLATFORMS: Platform[] = [
     label: "Threads",
     limit: 500,
     unit: "characters",
-    mode: "plain",
-    note: "500 characters in the post body. Since September 2025 you can attach up to 10,000 more characters as an attachment, but the body cap did not move.",
+    mode: "threads",
+    note: "500 characters in the post body, where an emoji costs its UTF-8 byte count: 4 for most, 25 for a four-person family. Since September 2025 you can attach up to 10,000 more characters as an attachment, but the body cap did not move.",
     source:
-      "https://about.fb.com/news/2025/09/attach-text-threads-posts-share-longer-perspectives/",
+      "https://developers.facebook.com/docs/threads/posts",
   },
   {
     id: "mastodon",
@@ -95,8 +97,8 @@ export const PLATFORMS: Platform[] = [
     limit: 500,
     unit: "graphemes",
     mode: "mastodon",
-    note: "500 by default and configurable per instance. URLs bill a fixed 23, and on a remote mention only the username counts — the domain is free.",
-    source: "https://docs.joinmastodon.org/methods/instance/",
+    note: "500 by default and configurable per instance. A URL bills a fixed 23 only if it starts with http:// or https://; a bare domain is plain text and counts in full. On a remote mention only the username counts; the domain is free.",
+    source: "https://docs.joinmastodon.org/user/posting/",
   },
   {
     id: "discord",

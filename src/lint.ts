@@ -9,14 +9,8 @@ import {
   MASTODON_URL_LENGTH,
   PLACEHOLDER_STANDIN,
   TCO_URL_LENGTH,
-  billUrlsAtFixedWidth,
-  byteLength,
-  findUrls,
-  graphemeLength,
-  resolvePlaceholders,
-  stripMentionDomains,
-  utf16Length,
-  weightedLength,
+  toUnits,
+  type Unit,
 } from "./count.js";
 import type { Platform } from "./limits.js";
 
@@ -26,8 +20,13 @@ export interface CheckResult {
   unit: string;
   length: number;
   over: boolean;
-  /** Headroom left. Negative when over. */
+  /** Headroom left against `limit`. Negative when over it. */
   remaining: number;
+  /**
+   * Only when over: the last stretch of the post that still fits. Everything
+   * after it is past the limit. A position to edit around, not a suggested cut.
+   */
+  fitsThrough?: string;
   /** What drove the count, in plain arithmetic. Only entries that apply. */
   drivers: string[];
   /** Non-fatal: truncation points, secondary caps, estimated placeholder pricing. */
@@ -58,88 +57,90 @@ const urlLine = (n: number, each: number, total: number) =>
 const remainderLine = (n: number, word: string, hasOthers: boolean) =>
   n === 0 ? "" : plural(n, hasOthers ? `other ${word}` : word);
 
+/** How much of the fitting text to quote. Enough to find the spot in the post. */
+const CONTEXT_CHARS = 40;
+
+/** The tail of the text that fits, given the caps every platform rule reduces to. */
+function lastFitting(units: Unit[], limit: number, byteLimit: number): string {
+  let cost = 0;
+  let bytes = 0;
+  let end = 0;
+  for (; end < units.length; end++) {
+    cost += units[end]!.cost;
+    bytes += units[end]!.bytes;
+    if (cost > limit || bytes > byteLimit) break;
+  }
+  let start = end;
+  let shown = 0;
+  while (start > 0 && shown < CONTEXT_CHARS) shown += units[--start]!.text.length;
+  return units.slice(start, end).map((u) => u.text).join("");
+}
+
+const sum = (units: Unit[], key: "cost" | "bytes") => units.reduce((n, u) => n + u[key], 0);
+
 export function checkPost(text: string, platform: Platform): CheckResult {
-  const body = normalize(text);
-  const urls = findUrls(body);
+  const units = toUnits(normalize(text), platform.mode);
+  const urls = units.filter((u) => u.kind === "url");
+  const length = sum(units, "cost");
+  const urlCost = sum(urls, "cost");
   const drivers: string[] = [];
   const warnings: string[] = [];
-
-  let length: number;
+  let overBytes = false;
 
   switch (platform.mode) {
     case "x": {
-      const { length: weighted, heavyChars, lightChars } = weightedLength(
-        billUrlsAtFixedWidth(body, TCO_URL_LENGTH),
-      );
-      length = weighted;
-      const urlCost = urls.length * TCO_URL_LENGTH;
-      if (urls.length > 0) {
-        drivers.push(
-          urlLine(urls.length, TCO_URL_LENGTH, urlCost),
-        );
+      let heavy = 0;
+      for (const u of units) {
+        if (u.kind === "url") continue;
+        // An emoji is one unit of 2. Otherwise each code point is 1 or 2, so
+        // the cost above one apiece is the number that billed double.
+        heavy += u.kind === "emoji" ? Math.floor(u.cost / 2) : u.cost - [...u.text].length;
       }
-      if (heavyChars > 0) {
+      if (urls.length > 0) drivers.push(urlLine(urls.length, TCO_URL_LENGTH, urlCost));
+      if (heavy > 0) {
         drivers.push(
-          heavyChars === 1
+          heavy === 1
             ? "1 non-Latin character (CJK, Hangul, or emoji) counted as 2"
-            : `${heavyChars} non-Latin characters (CJK, Hangul, or emoji) counted as 2 each = ${heavyChars * 2}`,
+            : `${heavy} non-Latin characters (CJK, Hangul, or emoji) counted as 2 each = ${heavy * 2}`,
         );
       }
-      // lightChars includes the fixed-width URL filler, so subtract it back out
-      // or the drivers would not sum to the total.
-      const light = remainderLine(lightChars - urlCost, "character", urls.length > 0 || heavyChars > 0);
+      const light = remainderLine(
+        length - urlCost - heavy * 2,
+        "character",
+        urls.length > 0 || heavy > 0,
+      );
       if (light) drivers.push(`${light} counted as 1 each`);
       break;
     }
 
     case "grapheme": {
-      const resolved = resolvePlaceholders(body);
-      length = graphemeLength(resolved);
-      const units = utf16Length(resolved);
-      if (units !== length) {
+      const codeUnits = units.reduce(
+        (n, u) => n + (u.kind === "url" ? u.cost : u.text.length),
+        0,
+      );
+      if (codeUnits !== length) {
         drivers.push(
-          `${units} UTF-16 code units collapse to ${length} graphemes (emoji sequences, flags, and combining marks each count as 1)`,
+          `${codeUnits} UTF-16 code units collapse to ${length} graphemes (emoji sequences, flags, and combining marks each count as 1)`,
         );
       }
-      const urlChars = urls.reduce((n, u) => n + graphemeLength(u.text), 0);
       if (urls.length > 0) {
         drivers.push(
-          `${plural(urls.length, "URL")} counted in full = ${urlChars} (Bluesky does not shorten links)`,
+          `${plural(urls.length, "URL")} counted in full = ${urlCost} (Bluesky does not shorten links)`,
         );
       }
       // The collapse line above already states the total, so the remainder is
       // only worth printing when links took a share of it.
       if (urls.length > 0) {
-        drivers.push(remainderLine(length - urlChars, "grapheme", true));
+        drivers.push(remainderLine(length - urlCost, "grapheme", true));
       } else if (drivers.length === 0) {
         drivers.push(plural(length, "grapheme"));
-      }
-      if (platform.secondary) {
-        const bytes = byteLength(resolved);
-        if (bytes > platform.secondary.limit) {
-          warnings.push(
-            `Over the ${platform.secondary.name} cap as well: ${bytes} of ${platform.secondary.limit} ${platform.secondary.unit}.`,
-          );
-        }
       }
       break;
     }
 
     case "mastodon": {
-      // Mastodon's StatusLengthValidator counts grapheme clusters over text
-      // whose URLs have been replaced with 23 characters and whose remote
-      // mentions have lost their domain.
-      const countable = stripMentionDomains(
-        billUrlsAtFixedWidth(body, MASTODON_URL_LENGTH),
-      );
-      length = graphemeLength(countable);
-      const urlCost = urls.length * MASTODON_URL_LENGTH;
-      if (urls.length > 0) {
-        drivers.push(
-          urlLine(urls.length, MASTODON_URL_LENGTH, urlCost),
-        );
-      }
-      const mentions = countRemoteMentions(body);
+      if (urls.length > 0) drivers.push(urlLine(urls.length, MASTODON_URL_LENGTH, urlCost));
+      const mentions = units.filter((u) => u.kind === "mention").length;
       if (mentions > 0) {
         drivers.push(
           `${plural(mentions, "remote mention")} counted as the username only, domain free`,
@@ -155,17 +156,35 @@ export function checkPost(text: string, platform: Platform): CheckResult {
       break;
     }
 
+    case "threads":
     case "plain": {
-      const resolved = resolvePlaceholders(body);
-      length = utf16Length(resolved);
-      const urlChars = urls.reduce((n, u) => n + utf16Length(u.text), 0);
-      if (urls.length > 0) {
-        drivers.push(`${plural(urls.length, "URL")} counted in full = ${urlChars}`);
+      if (urls.length > 0) drivers.push(`${plural(urls.length, "URL")} counted in full = ${urlCost}`);
+      const emoji = platform.mode === "threads" ? units.filter((u) => u.kind === "emoji") : [];
+      const emojiCost = sum(emoji, "cost");
+      if (emoji.length > 0) {
+        drivers.push(`${emoji.length} emoji counted as UTF-8 bytes = ${emojiCost}`);
       }
-      drivers.push(remainderLine(length - urlChars, "character", urls.length > 0));
+      drivers.push(
+        remainderLine(length - urlCost - emojiCost, "character", urls.length > 0 || emoji.length > 0),
+      );
       break;
     }
   }
+
+  if (platform.secondary) {
+    const bytes = sum(units, "bytes");
+    const cap = platform.secondary;
+    overBytes = bytes > cap.limit;
+    if (overBytes) {
+      // A driver, not a warning: the platform rejects the post on this alone,
+      // and check_post_all carries only drivers.
+      drivers.push(
+        `Over the ${cap.name} cap: ${bytes} of ${cap.limit} ${cap.unit}, so cut at least ${bytes - cap.limit} bytes`,
+      );
+    }
+  }
+
+  const over = length > platform.limit || overBytes;
 
   const estimated = urls.filter((u) => u.placeholder).length;
   if (estimated > 0) {
@@ -185,13 +204,12 @@ export function checkPost(text: string, platform: Platform): CheckResult {
     limit: platform.limit,
     unit: platform.unit,
     length,
-    over: length > platform.limit,
+    over,
     remaining: platform.limit - length,
+    ...(over
+      ? { fitsThrough: lastFitting(units, platform.limit, platform.secondary?.limit ?? Infinity) }
+      : {}),
     drivers: drivers.filter(Boolean),
     warnings,
   };
-}
-
-function countRemoteMentions(text: string): number {
-  return text.match(/(^|[^/\w])@[a-z0-9_]+@[a-z0-9.-]+[a-z0-9]+/gi)?.length ?? 0;
 }

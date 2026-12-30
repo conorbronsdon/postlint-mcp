@@ -48,7 +48,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
 
   server.tool(
     "check_post",
-    "Check a social post against one platform's real character limit and report whether it fits. Returns the counted length, the limit, and what drove the count (URLs billed at a fixed width, non-Latin characters billed double, emoji sequences collapsed to one grapheme). Use this before publishing anything with a hard limit — the counting rules are per-platform and are not text.length.",
+    "Check a social post against one platform's real character limit and report whether it fits. Returns the counted length, the limit, and what drove the count (URLs billed at a fixed width, non-Latin characters billed double, emoji sequences collapsed to one grapheme). When it is over, `remaining` is how far over in the platform's unit and `fitsThrough` quotes the last text that fits, so everything after that must be cut or offset by cuts earlier on. Use this before publishing anything with a hard limit — the counting rules are per-platform and are not text.length.",
     {
       text: textArg,
       platform: z
@@ -69,7 +69,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
 
   server.tool(
     "check_post_all",
-    "Check one post against every platform at once and get a row per platform: counted length, limit, and whether it fits. Use this when deciding where a draft can go as-is. The per-platform arithmetic is included only for the platforms it fails, to keep the response small — call check_post for a single platform's full breakdown.",
+    "Check one post against every platform at once and get a row per platform: counted length, limit, and whether it fits. Failing rows also say what drove the count and, in `fitsThrough`, quote the last text that fits. Use this when deciding where a draft can go as-is. Passing rows leave out the arithmetic and any warnings to keep the response small; call check_post for a single platform's full breakdown.",
     {
       text: textArg,
     },
@@ -85,7 +85,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           over: r.over,
           remaining: r.remaining,
           // Only failures earn the full breakdown. A passing row does not need it.
-          ...(r.over ? { drivers: r.drivers } : {}),
+          ...(r.over ? { fitsThrough: r.fitsThrough, drivers: r.drivers } : {}),
         };
       });
       return json({

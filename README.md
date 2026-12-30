@@ -33,8 +33,8 @@ Counting is what a tool call is for. The model cannot do it by inspection, and a
 
 | Tool | What it returns |
 |------|-----------------|
-| `check_post` | Verdict for one platform: counted length, the limit, headroom, and what drove the count |
-| `check_post_all` | One row per platform, with the breakdown attached only to the rows that fail |
+| `check_post` | Verdict for one platform: counted length, the limit, headroom, what drove the count, and, when it is over, the last text that fits |
+| `check_post_all` | One row per platform, with the breakdown and the last text that fits attached only to the rows that fail |
 | `platform_limits` | Each platform's limit, its counting unit, why that unit is not a character count, and the source |
 
 Responses are small on purpose. `check_post_all` omits the arithmetic on passing rows because agents pay tokens per response.
@@ -43,12 +43,12 @@ Responses are small on purpose. `check_post_all` omits the arithmetic on passing
 
 | Platform | Limit | Unit | The part that surprises people | Source |
 |----------|-------|------|-------------------------------|--------|
-| `x` | 280 | weighted characters | Every URL costs exactly 23. CJK, Hangul, and emoji cost 2 each; Latin, Greek, Cyrillic, Hebrew, and Arabic cost 1. An emoji sequence is one unit of 2, not 2 per code point. | [twitter-text v3 config](https://github.com/twitter/twitter-text/blob/master/config/v3.json) |
+| `x` | 280 | weighted characters | Every URL costs exactly 23. CJK, Hangul, and emoji cost 2 each; Latin, Greek, Cyrillic, Hebrew, and Arabic cost 1. An emoji sequence is one unit of 2, not 2 per code point. Hindi and Thai vowel signs cost 1 each on top of their letter. | [X developer docs](https://docs.x.com/fundamentals/counting-characters) |
 | `x_premium` | 25,000 | weighted characters | Same weighting, higher ceiling. | [X help center](https://help.x.com/en/using-x/types-of-posts) |
-| `bluesky` | 300 | graphemes | Flags, ZWJ emoji, skin-tone modifiers, and combining accents each count as 1. URLs count in full. A second cap of 3,000 UTF-8 bytes can bind first on ZWJ-heavy text. | [atproto lexicon](https://github.com/bluesky-social/atproto/blob/main/lexicons/app/bsky/feed/post.json) |
+| `bluesky` | 300 | graphemes | Flags, ZWJ emoji, skin-tone modifiers, and combining accents each count as 1. URLs count in full. A second cap of 3,000 UTF-8 bytes can bind first on ZWJ-heavy text, and a post over either cap fails. | [Bluesky lexicon](https://github.com/bluesky-social/bsky/blob/main/lexicons/app/bsky/feed/post.json) |
 | `linkedin` | 3,000 | characters | The 3,000 is generous; the fold is the real constraint. The feed collapses the post behind "see more" after a few lines. | [LinkedIn help](https://www.linkedin.com/help/linkedin/answer/a528176) |
-| `threads` | 500 | characters | The September 2025 change added a 10,000-character *attachment*. The post body is still 500. | [Meta newsroom](https://about.fb.com/news/2025/09/attach-text-threads-posts-share-longer-perspectives/) |
-| `mastodon` | 500 | graphemes | URLs cost 23, as on X. On `@user@example.social` only `@user` counts. The limit is per-instance and plenty of servers run higher. | [Mastodon API docs](https://docs.joinmastodon.org/methods/instance/) |
+| `threads` | 500 | characters | An emoji costs its UTF-8 byte count: 4 for most, 25 for a four-person family. The September 2025 change added a 10,000-character *attachment*; the post body is still 500. | [Threads API docs](https://developers.facebook.com/docs/threads/posts) |
+| `mastodon` | 500 | graphemes | A link costs 23 only if it starts with `http://` or `https://`; a bare `example.com/path` counts in full. On `@user@example.social` only `@user` counts. The limit is per-instance and plenty of servers run higher. | [Mastodon docs](https://docs.joinmastodon.org/user/posting/) |
 | `discord` | 2,000 | characters | 4,000 with Nitro. Embeds have a separate 6,000 total. | [Discord support](https://support.discord.com/hc/en-us/articles/360034632292-Sending-Messages) |
 
 Every number above traces to a published source. Widely repeated figures that no primary source states — the Facebook post limit, the YouTube community post limit, Reddit's title cap, Instagram's organic caption cap — are deliberately absent. A limit that cannot be defended makes a passing check worth nothing.
@@ -113,6 +113,7 @@ The X post that started this, run through `check_post` with `platform: "x"`:
   "length": 308,
   "over": true,
   "remaining": -28,
+  "fitsThrough": "https://example.com/newsletter Chapter ti",
   "drivers": [
     "3 URLs counted as 23 each = 69",
     "239 other characters counted as 1 each"
@@ -121,7 +122,9 @@ The X post that started this, run through `check_post` with `platform: "x"`:
 }
 ```
 
-The `drivers` line is the useful part. 69 of the budget went to links before a word was written, which tells you to move two of them into a reply rather than trimming prose.
+`fitsThrough` quotes the last stretch that fits, so everything after it is what the limit cuts off. It marks a position; it is not a suggested cut.
+
+The `drivers` line says what to change. 69 of the budget went to links before a word was written, which tells you to move two of them into a reply rather than trimming prose.
 
 The same post through `check_post_all`:
 
@@ -130,8 +133,8 @@ The same post through `check_post_all`:
   "fits": ["x_premium", "linkedin", "threads", "mastodon", "discord"],
   "over": ["x", "bluesky"],
   "rows": [
-    { "platform": "x", "length": 308, "limit": 280, "unit": "weighted characters", "over": true, "remaining": -28, "drivers": ["3 URLs counted as 23 each = 69", "239 other characters counted as 1 each"] },
-    { "platform": "bluesky", "length": 330, "limit": 300, "unit": "graphemes", "over": true, "remaining": -30, "drivers": ["3 URLs counted in full = 91 (Bluesky does not shorten links)", "239 other graphemes"] },
+    { "platform": "x", "length": 308, "limit": 280, "unit": "weighted characters", "over": true, "remaining": -28, "fitsThrough": "https://example.com/newsletter Chapter ti", "drivers": ["3 URLs counted as 23 each = 69", "239 other characters counted as 1 each"] },
+    { "platform": "bluesky", "length": 330, "limit": 300, "unit": "graphemes", "over": true, "remaining": -30, "fitsThrough": " https://example.com/newsletter Chapter ", "drivers": ["3 URLs counted in full = 91 (Bluesky does not shorten links)", "239 other graphemes"] },
     { "platform": "mastodon", "length": 308, "limit": 500, "unit": "graphemes", "over": false, "remaining": 192 }
   ]
 }
@@ -147,12 +150,15 @@ Drafts carry link placeholders, and `[URL]` is five characters while a real link
 
 So `[URL]`, `[LINK]`, `[YOUTUBE URL]`, `[SUBSTACK URL]`, and similar are priced as a real link (a 28-character YouTube short link, the shortest thing normally posted) and the response carries a warning saying the count is a floor.
 
+## Link and character rules on X
+
+X counts come from [twitter-text](https://github.com/twitter/twitter-text), X's own open-source library, so what counts as a link and what a character weighs match its rules. The one addition is emoji released after its last update, which are billed at 2 as X's docs say. The library runs offline.
+
 ## What it does not do
 
 - **It does not post anything.** There is no write path, no credential, and no network call of any kind. That last one is enforced rather than asserted: a test replaces `fetch`, `XMLHttpRequest`, and `WebSocket` with throws and drives every tool, so a call added later fails CI instead of quietly making this sentence false.
 - **It does not check an instance's actual limit.** Mastodon servers configure their own; this reports the 500 default and tells you to read `configuration.statuses.max_characters` from the target server yourself.
-- **It does not truncate.** A `truncate_to` helper was considered and left out. Cutting a post at a character offset splits URLs, breaks grapheme clusters, and lands mid-sentence, and cutting it at a "safe" boundary silently drops whichever clause happened to be last. Either way the tool would be deciding what the post says. It reports the number and leaves the edit to you.
-- **It does not detect every URL a platform would.** Links with a scheme and `www.`-prefixed hosts always match. A bare domain matches only on a common TLD (`src/count.ts` holds the list), where the real twitter-text implementation carries the full IANA registry. Write `https://` in front of a link and the count is exact.
+- **It does not truncate.** A `truncate_to` helper was considered and left out. Cutting a post at a character offset splits URLs, breaks grapheme clusters, and lands mid-sentence, and cutting it at a "safe" boundary silently drops whichever clause happened to be last. Either way the tool would be deciding what the post says. It reports the number and where the limit falls, and leaves the edit to you.
 - **It does not count media, polls, quote posts, or link cards.** Those have their own rules and this measures text.
 - **It does not know about content warnings.** On Mastodon a CW counts toward the same 500. This checks the body alone.
 - **It does not carry limits it cannot source.** See the platform table.
