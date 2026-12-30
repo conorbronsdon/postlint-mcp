@@ -157,6 +157,36 @@ describe("Bluesky counting", () => {
   });
 });
 
+describe("Bluesky app link shortening", () => {
+  const note = (r: { drivers: string[] }) => r.drivers.filter((d) => /Bluesky app/.test(d));
+
+  it("keeps the API count and verdict, and says the app may fit it", () => {
+    const r = checkPost(BLUESKY_POST_302, platform("bluesky"));
+    expect(r).toMatchObject({ length: 302, over: true, remaining: -2 });
+    expect(note(r)).toEqual([
+      "The Bluesky app shortens links before it counts, to about 294 here, so posting from the app may fit",
+    ]);
+  });
+
+  it("says so when the post is over in the app too", () => {
+    const r = checkPost("z".repeat(300) + " https://example.com/a", platform("bluesky"));
+    expect(note(r)).toHaveLength(1);
+    expect(note(r)[0]).toMatch(/to about 314 here, so posting from the app would still be over$/);
+  });
+
+  it("does not suggest a fit when the shortened text is still over the byte cap", () => {
+    const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}";
+    const r = checkPost(family.repeat(121) + " https://example.com/a", platform("bluesky"));
+    expect(note(r)[0]).toMatch(/would still be over$/);
+  });
+
+  it("stays quiet when the post fits, has no link to shorten, or is for another platform", () => {
+    expect(note(checkPost("go https://example.com/a/long/path/here", platform("bluesky")))).toEqual([]);
+    expect(note(checkPost("z".repeat(301), platform("bluesky")))).toEqual([]);
+    expect(note(checkPost(BLUESKY_POST_302, platform("x")))).toEqual([]);
+  });
+});
+
 describe("Mastodon counting", () => {
   it("bills a link at 23 and charges nothing for a mention's domain", () => {
     const bare = checkPost("hello", platform("mastodon"));

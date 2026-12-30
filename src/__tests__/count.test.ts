@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import twitter from "twitter-text";
-import { PLACEHOLDER_STANDIN, byteLength, graphemeLength, toUnits } from "../count.js";
+import { PLACEHOLDER_STANDIN, blueskyAppText, byteLength, graphemeLength, toUnits } from "../count.js";
 
 const findUrls = (text: string) => toUnits(text, "x").filter((u) => u.kind === "url");
 const cost = (text: string, mode: Parameters<typeof toUnits>[1]) =>
@@ -235,5 +235,26 @@ describe("byteLength", () => {
     expect(byteLength("abc")).toBe(3);
     expect(byteLength("日")).toBe(3);
     expect(byteLength(FAMILY)).toBe(25);
+  });
+});
+
+describe("blueskyAppText", () => {
+  // Expected values follow toShortUrl in bluesky-social/social-app.
+  it.each([
+    ["see https://example.com/podcast/64", "see example.com/podcast/64"],
+    ["https://example.com/", "example.com"],
+    ["https://example.com/123456789012345", "example.com/123456789012..."],
+    ["https://example.com/12345678901234", "example.com/12345678901234"],
+    ["https://www.example.com/a?b=c#d", "www.example.com/a?b=c#d"],
+    ["(https://example.com/x), then", "(example.com/x), then"],
+    ["read https://example.com/x.", "read example.com/x."],
+  ])("shortens %s", (text, expected) => {
+    expect(blueskyAppText(text)).toBe(expected);
+  });
+
+  it("leaves alone what the app does not detect as a scheme link", () => {
+    for (const t of ["example.com/a/very/long/path/here", "日本https://example.com/a/very/long/path"]) {
+      expect(blueskyAppText(t)).toBe(t);
+    }
   });
 });

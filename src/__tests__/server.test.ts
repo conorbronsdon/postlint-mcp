@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createServer } from "../server.js";
 import { PLATFORMS } from "../limits.js";
+import { BLUESKY_POST_302 } from "../../scripts/fixtures.mjs";
 
 /**
  * Drive a registered MCP tool's handler directly and parse its JSON text
@@ -105,6 +106,14 @@ describe("check_post_all", () => {
     expect(out.over).toContain("bluesky");
     const row = out.rows.find((r: { platform: string }) => r.platform === "bluesky");
     expect(row.drivers.join(" ")).toMatch(/3025 of 3000 UTF-8 bytes/);
+  });
+
+  it("carries the Bluesky app note on a failing row without changing the verdict", async () => {
+    const out = await callTool(createServer(), "check_post_all", { text: BLUESKY_POST_302 });
+    expect(out.over).toContain("bluesky");
+    const row = out.rows.find((r: { platform: string }) => r.platform === "bluesky");
+    expect(row.length).toBe(302);
+    expect(row.drivers.join(" ")).toMatch(/Bluesky app shortens links .* may fit$/);
   });
 
   it("keeps the passing response small", async () => {

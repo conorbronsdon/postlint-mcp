@@ -67,7 +67,7 @@ export const PLATFORMS: Platform[] = [
     unit: "graphemes",
     mode: "grapheme",
     secondary: { name: "record text", limit: 3000, unit: "UTF-8 bytes" },
-    note: "300 extended grapheme clusters, so a family emoji or a flag is 1. URLs count in full — the opposite of X. The record also caps at 3,000 UTF-8 bytes, which can bind first on ZWJ-sequence-heavy text where one grapheme runs 25 bytes; a post over either cap fails.",
+    note: "300 extended grapheme clusters, so a family emoji or a flag is 1. URLs count in full in a post sent through the API, the opposite of X. The Bluesky app shortens links before it counts, so a post over the limit here may fit when posted from the app. The record also caps at 3,000 UTF-8 bytes, which can bind first on ZWJ-sequence-heavy text where one grapheme runs 25 bytes; a post over either cap fails.",
     source:
       "https://github.com/bluesky-social/bsky/blob/main/lexicons/app/bsky/feed/post.json",
   },

@@ -37,6 +37,8 @@ Counting is what a tool call is for. The model cannot do it by inspection, and a
 | `check_post_all` | One row per platform, with the breakdown and the last text that fits attached only to the rows that fail |
 | `platform_limits` | Each platform's limit, its counting unit, why that unit is not a character count, and the source |
 
+An argument a tool does not know is refused with an error that lists the valid ones, so a misspelled name never gets a wrong answer quietly.
+
 Responses are small on purpose. `check_post_all` omits the arithmetic on passing rows because agents pay tokens per response.
 
 ## How each platform counts
@@ -45,7 +47,7 @@ Responses are small on purpose. `check_post_all` omits the arithmetic on passing
 |----------|-------|------|-------------------------------|--------|
 | `x` | 280 | weighted characters | Every URL costs exactly 23. CJK, Hangul, and emoji cost 2 each; Latin, Greek, Cyrillic, Hebrew, and Arabic cost 1. An emoji sequence is one unit of 2, not 2 per code point. Hindi and Thai vowel signs cost 1 each on top of their letter. | [X developer docs](https://docs.x.com/fundamentals/counting-characters) |
 | `x_premium` | 25,000 | weighted characters | Same weighting, higher ceiling. | [X help center](https://help.x.com/en/using-x/types-of-posts) |
-| `bluesky` | 300 | graphemes | Flags, ZWJ emoji, skin-tone modifiers, and combining accents each count as 1. URLs count in full. A second cap of 3,000 UTF-8 bytes can bind first on ZWJ-heavy text, and a post over either cap fails. | [Bluesky lexicon](https://github.com/bluesky-social/bsky/blob/main/lexicons/app/bsky/feed/post.json) |
+| `bluesky` | 300 | graphemes | Flags, ZWJ emoji, skin-tone modifiers, and combining accents each count as 1. URLs count in full through the API. The Bluesky app shortens them before it counts, so an over-limit result says what the app would count. A second cap of 3,000 UTF-8 bytes can bind first on ZWJ-heavy text, and a post over either cap fails. | [Bluesky lexicon](https://github.com/bluesky-social/bsky/blob/main/lexicons/app/bsky/feed/post.json) |
 | `linkedin` | 3,000 | characters | The 3,000 is generous; the fold is the real constraint. The feed collapses the post behind "see more" after a few lines. | [LinkedIn help](https://www.linkedin.com/help/linkedin/answer/a528176) |
 | `threads` | 500 | characters | An emoji costs its UTF-8 byte count: 4 for most, 25 for a four-person family. The September 2025 change added a 10,000-character *attachment*; the post body is still 500. | [Threads API docs](https://developers.facebook.com/docs/threads/posts) |
 | `mastodon` | 500 | graphemes | A link costs 23 only if it starts with `http://` or `https://`; a bare `example.com/path` counts in full. On `@user@example.social` only `@user` counts. The limit is per-instance and plenty of servers run higher. | [Mastodon docs](https://docs.joinmastodon.org/user/posting/) |
@@ -134,7 +136,7 @@ The same post through `check_post_all`:
   "over": ["x", "bluesky"],
   "rows": [
     { "platform": "x", "length": 308, "limit": 280, "unit": "weighted characters", "over": true, "remaining": -28, "fitsThrough": "https://example.com/newsletter Chapter ti", "drivers": ["3 URLs counted as 23 each = 69", "239 other characters counted as 1 each"] },
-    { "platform": "bluesky", "length": 330, "limit": 300, "unit": "graphemes", "over": true, "remaining": -30, "fitsThrough": " https://example.com/newsletter Chapter ", "drivers": ["3 URLs counted in full = 91 (Bluesky does not shorten links)", "239 other graphemes"] },
+    { "platform": "bluesky", "length": 330, "limit": 300, "unit": "graphemes", "over": true, "remaining": -30, "fitsThrough": " https://example.com/newsletter Chapter ", "drivers": ["3 URLs counted in full = 91, as for any post sent through the API", "239 other graphemes", "The Bluesky app shortens links before it counts, to about 306 here, so posting from the app would still be over"] },
     { "platform": "mastodon", "length": 308, "limit": 500, "unit": "graphemes", "over": false, "remaining": 192 }
   ]
 }

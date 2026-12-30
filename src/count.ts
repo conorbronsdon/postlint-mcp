@@ -238,3 +238,29 @@ export function toUnits(text: string, mode: CountMode): Unit[] {
 export function byteLength(text: string): number {
   return new TextEncoder().encode(text).length;
 }
+
+/**
+ * The text the Bluesky app would post. Its composer replaces each http(s) link
+ * with the host plus at most 16 characters of path, then checks the limit and
+ * submits the shortened text; the full address survives in the link facet. A
+ * post sent through the API is not shortened. Mirrors `shortenLinks` and `toShortUrl` in
+ * bluesky-social/social-app and the link detection in @bsky/sdk, which finds a
+ * link only at the start of the text or after whitespace or "(".
+ */
+export function blueskyAppText(text: string): string {
+  return resolveWithSpans(text).text.replace(/(^|[\s(])(https?:\/\/\S+)/g, (_m, before, match) => {
+    let url: string = match.replace(/[.,;:!?]$/, "");
+    if (url.endsWith(")") && !url.includes("(")) url = url.slice(0, -1);
+    return before + shortenForBluesky(url) + match.slice(url.length);
+  });
+}
+
+function shortenForBluesky(url: string): string {
+  try {
+    const { host, pathname, search, hash } = new URL(url);
+    const path = (pathname === "/" ? "" : pathname) + search + hash;
+    return host + (path.length > 15 ? path.slice(0, 13) + "..." : path);
+  } catch {
+    return url;
+  }
+}

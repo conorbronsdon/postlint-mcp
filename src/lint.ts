@@ -9,6 +9,9 @@ import {
   MASTODON_URL_LENGTH,
   PLACEHOLDER_STANDIN,
   TCO_URL_LENGTH,
+  blueskyAppText,
+  byteLength,
+  graphemeLength,
   toUnits,
   type Unit,
 } from "./count.js";
@@ -125,7 +128,7 @@ export function checkPost(text: string, platform: Platform): CheckResult {
       }
       if (urls.length > 0) {
         drivers.push(
-          `${plural(urls.length, "URL")} counted in full = ${urlCost} (Bluesky does not shorten links)`,
+          `${plural(urls.length, "URL")} counted in full = ${urlCost}, as for any post sent through the API`,
         );
       }
       // The collapse line above already states the total, so the remainder is
@@ -185,6 +188,21 @@ export function checkPost(text: string, platform: Platform): CheckResult {
   }
 
   const over = length > platform.limit || overBytes;
+
+  if (over && platform.id === "bluesky") {
+    // A driver so check_post_all carries it. The verdict stays the API's: the
+    // app is a client that can change, and this server cannot tell which one
+    // will send the post.
+    const inApp = blueskyAppText(normalize(text));
+    const appLength = graphemeLength(inApp);
+    if (appLength < length) {
+      const appOver =
+        appLength > platform.limit || byteLength(inApp) > (platform.secondary?.limit ?? Infinity);
+      drivers.push(
+        `The Bluesky app shortens links before it counts, to about ${appLength} here, so posting from the app ${appOver ? "would still be over" : "may fit"}`,
+      );
+    }
+  }
 
   const estimated = urls.filter((u) => u.placeholder).length;
   if (estimated > 0) {
